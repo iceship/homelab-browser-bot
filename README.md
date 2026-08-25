@@ -1,0 +1,164 @@
+# 🌐 Homelab Browser Bot
+
+[![Bun](https://img.shields.io/badge/Bun-1.4+-black?logo=bun)](https://bun.com)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue?logo=typescript)](https://www.typescriptlang.org/)
+[![Docker](https://img.shields.io/badge/Docker-Browserless-2496ED?logo=docker)](https://www.browserless.io/)
+[![SQLite](https://img.shields.io/badge/SQLite-Native_bun:sqlite-003B57?logo=sqlite)](https://bun.com/docs/api/sqlite)
+
+A lightweight, resource-efficient web scraping and snapshot automation bot for Homelab environments. Built with **Bun 1.4** native features (`Bun.cron`, `bun:sqlite`, native `fetch`) and an isolated **Browserless (Chromium)** instance running on Docker / Proxmox LXC.
+
+---
+
+## 🏛️ Architecture
+
+Traditional headless browser setups (Puppeteer / Playwright) bundled directly in the bot process consume significant CPU and RAM (500MB~1GB+). 
+
+**Homelab Browser Bot decouples execution from browser rendering:**
+- **Bot Process (Bun 1.4)**: Ultra-lightweight runner (< 50MB RAM) managing schedules, state snapshots, and notifications with zero runtime dependencies.
+- **Rendering Engine (Browserless Container)**: Dedicated headless Chromium instance running on Docker / Proxmox LXC, handling JavaScript rendering and screenshots on demand via REST APIs.
+
+```mermaid
+flowchart LR
+    subgraph Host["🏠 Homelab Host / VM / LXC"]
+        Bot["🤖 Bun 1.4 Bot\n(bun:sqlite + Bun.cron)"]
+        DB[("💾 SQLite\n(data/homelab.db)")]
+        Bot <--> DB
+    end
+
+    subgraph LXC["📦 Proxmox LXC / Docker"]
+        BL["🌐 Browserless\n(Chromium Headless)"]
+    end
+
+    subgraph External["🌍 External Web & Notifications"]
+        Web["🌐 Target Websites\n(SPA / Dynamic Content)"]
+        Discord["📢 Discord Webhook"]
+    end
+
+    Bot -- "1. REST Request (/scrape, /screenshot)" --> BL
+    BL -- "2. Headless Render" --> Web
+    BL -- "3. Scraped Data / Image Buffer" --> Bot
+    Bot -- "4. Notify on Changes" --> Discord
+```
+
+---
+
+## ✨ Features
+
+- **🚀 Zero External Runtime Dependencies**: Built purely on Bun 1.4 built-ins (`Bun.cron`, `bun:sqlite`, native `fetch`, `FormData`).
+- **🔄 Dynamic SPA Scraping**: Seamlessly extracts DOM elements from JavaScript-heavy websites using Browserless `/scrape`.
+- **📸 High-Resolution Screenshots**: Captures automated dashboards and charts (e.g., Grafana, Uptime Kuma) via `/screenshot`.
+- **💾 Persistent Change Detection**: Compares latest values against local SQLite snapshot storage to notify only on genuine changes.
+- **🔔 Rich Webhook Alerts**: Sends instant Discord notifications with text and PNG binary image attachments.
+- **🛡️ Fault Tolerant**: Configured with request timeouts (`AbortSignal.timeout`), health checks, and shared memory (`shm_size: 2g`) safeguards.
+
+---
+
+## 📁 Project Structure
+
+```
+homelab-browser-bot/
+├── docker-compose.yml       # Browserless container configuration
+├── package.json             # Bun project definition & scripts
+├── tsconfig.json            # TypeScript configuration
+├── .env.example             # Environment variable template
+├── index.ts                 # Root entry point
+├── src/
+│   ├── index.ts             # Main scheduler & task definitions
+│   ├── browserless.ts       # Browserless REST API client wrapper
+│   └── utils.ts             # SQLite initialization & Discord webhook helper
+└── data/                    # SQLite database storage (gitignored)
+```
+
+---
+
+## 🚀 Quick Start
+
+### 1. Prerequisites
+
+- [Bun 1.4+](https://bun.com) installed on your machine or host.
+- [Docker & Docker Compose](https://docs.docker.com/compose/) installed on your host or Proxmox LXC.
+
+### 2. Start Browserless Service
+
+```bash
+docker compose up -d
+```
+
+> **Live Debugger**: Access `http://<YOUR_IP>:3000` in your browser to inspect sessions and test selectors via the Browserless UI.
+
+### 3. Configure Environment
+
+Copy the example environment configuration:
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env`:
+
+```env
+# URL to your Browserless instance (default: localhost, or your LXC IP like http://192.168.1.100:3000)
+BROWSERLESS_URL=http://localhost:3000
+
+# Optional: Token if authentication is enabled on Browserless
+# BROWSERLESS_TOKEN=
+
+# Discord Webhook URL for alert delivery
+DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR/WEBHOOK/URL
+```
+
+### 4. Install & Run
+
+```bash
+# Install development types
+bun install
+
+# Start the bot
+bun start
+
+# Or run with hot-reloading for development
+bun dev
+```
+
+---
+
+## ⚙️ Proxmox LXC Tuning Tips
+
+If you run Docker and Browserless inside a **Proxmox LXC container**, ensure the following configurations for optimal stability:
+
+1. **Enable Nesting**:
+   - Proxmox Web GUI $\to$ `LXC Container` $\to$ `Options` $\to$ `Features` $\to$ Check **`Nesting: 1`**.
+2. **Allocate Adequate Shared Memory (`/dev/shm`)**:
+   - Chromium heavily utilizes shared memory. The provided [docker-compose.yml](file:///Users/iceship/code/iceship/homelab-browser-bot/docker-compose.yml) includes `shm_size: '2g'` to eliminate blank screenshot bugs and tab crashes.
+3. **Resource Guardrails**:
+   - Built-in flags (`MAX_CPU_PERCENT=90`, `MAX_MEMORY_PERCENT=90`, `CONCURRENT=5`) prevent rogue browser processes from starving the host system.
+
+---
+
+## 🛠️ Adding Custom Scraping Jobs
+
+To add a new scheduled task, open [src/index.ts](file:///Users/iceship/code/iceship/homelab-browser-bot/src/index.ts) and define a function with `Bun.cron`:
+
+```typescript
+// Define your scraping or screenshot task
+async function checkMySite() {
+  const data = await bot.scrape({
+    url: "https://my-target-site.com",
+    elements: [{ selector: ".price-tag" }],
+  });
+
+  const price = data?.data?.[0]?.results?.[0]?.text?.trim();
+  if (price) {
+    await sendWebhook(`💰 **[Price Update]**: ${price}`);
+  }
+}
+
+// Register with Bun.cron (every 30 minutes)
+Bun.cron("*/30 * * * *", checkMySite);
+```
+
+---
+
+## 📄 License
+
+MIT License. Feel free to use and customize for your own homelab setup!
