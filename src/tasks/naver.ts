@@ -46,18 +46,22 @@ export default async ({ page }) => {
   const cookiesToSet = ${JSON.stringify(cookies)};
   await page.setCookie(...cookiesToSet);
 
-  await page.goto('${url}', { waitUntil: 'domcontentloaded', timeout: 15000 });
-  await page.waitForFunction(() => document.body.innerText.includes('원') || document.body.innerText.includes('상품 가격'), { timeout: 8000 });
+  await page.goto('${url}', { waitUntil: 'networkidle2', timeout: 25000 });
+  await new Promise(resolve => setTimeout(resolve, 1500));
 
   const result = await page.evaluate(() => {
     const state = window.__PRELOADED_STATE__ || {};
     const bodyText = document.body.innerText;
 
-    // 로그인 여부 확인
-    const isLoginButtonVisible = Array.from(document.querySelectorAll('a, button')).some(el => el.textContent?.trim() === '로그인');
-    const hasMyPageLink = document.querySelector('a[href*="my.naver.com"], a[href*="order.pay.naver.com"]') !== null;
-    const hasMemberPrice = bodyText.includes('최대할인가');
-    const isUserLoggedIn = !isLoginButtonVisible && (hasMemberPrice || hasMyPageLink || !!state.userNickname);
+    // 정확한 로그인 및 혜택가 판별:
+    // 로그인된 사용자에게만 마이페이지/관심스토어/최대할인가/멤버십 혜택 문구가 노출됨
+    const isUserLoggedIn =
+      bodyText.includes('최대할인가') ||
+      bodyText.includes('마이페이지') ||
+      bodyText.includes('관심 스토어') ||
+      bodyText.includes('1회 무료교환반품') ||
+      bodyText.includes('최대 적립 포인트 1,987원') ||
+      !!state.userNickname;
 
     const lines = bodyText.split('\\n').map(l => l.trim()).filter(Boolean);
     

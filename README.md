@@ -78,17 +78,9 @@ homelab-browser-bot/
 - [Bun 1.4+](https://bun.com) installed on your machine or host.
 - [Docker & Docker Compose](https://docs.docker.com/compose/) installed on your host or Proxmox LXC.
 
-### 2. Start Browserless Service
+### 2. Configure Environment
 
-```bash
-docker compose up -d
-```
-
-> **Live Debugger**: Access `http://<YOUR_IP>:3000` in your browser to inspect sessions and test selectors via the Browserless UI.
-
-### 3. Configure Environment
-
-Copy the example environment configuration:
+Copy the example configuration:
 
 ```bash
 cp .env.example .env
@@ -97,26 +89,34 @@ cp .env.example .env
 Edit `.env`:
 
 ```env
-# URL to your Browserless instance (default: localhost, or your LXC IP like http://192.168.1.100:3000)
-BROWSERLESS_URL=http://localhost:3000
-
-# Optional: Token if authentication is enabled on Browserless
-# BROWSERLESS_TOKEN=
-
 # Discord Webhook URL for alert delivery
 DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR/WEBHOOK/URL
+
+# Optional: Active Naver Login Cookies
+NAVER_NID_AUT="your_nid_aut"
+NAVER_NID_SES="your_nid_ses"
 ```
 
-### 4. Install & Run
+### 3. Deploy via Docker Compose / Portainer (Production)
+
+To run the entire stack (Browserless + Bun 1.4 Bot Daemon) on Docker or Portainer:
 
 ```bash
-# Install development types
+docker compose up -d --build
+```
+
+*In Portainer: Simply create a new **Stack**, paste `docker-compose.yml`, define your environment variables, and click **Deploy the stack**.*
+
+### 4. Local Development (Host Mode)
+
+If you prefer to run the bot directly on your machine with hot-reloading:
+
+```bash
+# 1. Start only Browserless
+docker compose up -d browserless
+
+# 2. Run the bot locally
 bun install
-
-# Start the bot
-bun start
-
-# Or run with hot-reloading for development
 bun dev
 ```
 

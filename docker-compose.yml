@@ -34,3 +34,28 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: homelab-browser-bot
+    restart: unless-stopped
+    depends_on:
+      browserless:
+        condition: service_healthy
+    environment:
+      - BROWSERLESS_URL=http://browserless:3000
+      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL}
+      - NAVER_NID_AUT=${NAVER_NID_AUT:-}
+      - NAVER_NID_SES=${NAVER_NID_SES:-}
+      - USER_AGENT=${USER_AGENT:-}
+      - TZ=Asia/Seoul
+    volumes:
+      - ./data:/app/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
