@@ -202,6 +202,24 @@ export async function monitorNaverProduct(url: string, productKey: string) {
 			"Naver",
 			`✨ [${productKey}] 최초 스냅샷 등록: ${currentPrice} (${couponLabel || "기본가"})`,
 		);
+
+		let initMsg = `✨ **[네이버 브랜드스토어 모니터링 등록 완료]**\n`;
+		initMsg += `📦 **상품명**: ${title}\n`;
+		if (originalPrice) initMsg += `🏷️ **원가 (정상가)**: ${originalPrice}\n`;
+		if (discountedPrice) initMsg += `💸 **기본 할인가**: ${discountedPrice}\n`;
+		initMsg += `🔥 **현재 혜택가**: **${currentPrice}** ${couponLabel ? `(${couponLabel})` : ""}\n`;
+		initMsg += `⏰ **검사 주기**: 매일 오전 10:00, 오후 12:10, 오후 8:50\n`;
+		initMsg += `🔗 [상품 페이지 바로가기](${url})`;
+
+		let imageBuffer: ArrayBuffer | undefined;
+		try {
+			imageBuffer = await bot.screenshot({
+				url,
+				gotoOptions: { waitUntil: "domcontentloaded" },
+			});
+		} catch (_) {}
+
+		await sendWebhook(initMsg, imageBuffer, "naver_init.png");
 	} else if (row.last_value !== currentPrice) {
 		log(
 			"Naver",

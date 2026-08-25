@@ -11,8 +11,8 @@ async function taskMonitorNaverPepsi() {
 	await monitorNaverProduct(PEPSI_URL, "pepsi_zero_355_48");
 }
 
-// 작업 2: 일반 웹사이트 변동 감지 (10분마다 실행)
-async function monitorTargetSite() {
+// 작업 2: 일반 웹사이트 변동 감지 (샘플/미사용)
+async function _monitorTargetSite() {
 	const targetKey = "custom_product_target";
 	const url = "https://news.ycombinator.com";
 
@@ -57,8 +57,8 @@ async function monitorTargetSite() {
 	}
 }
 
-// 작업 3: 일일 대시보드 리포트 캡처 (매일 아침 8시 실행)
-async function sendDailyReport() {
+// 작업 3: 일일 대시보드 리포트 캡처 (샘플/미사용)
+async function _sendDailyReport() {
 	try {
 		log("Report", "📸 일일 대시보드 스크린샷 캡처 중...");
 		const dashboardUrl = "https://example.com";
@@ -79,15 +79,14 @@ async function sendDailyReport() {
 	}
 }
 
-// Cron 스케줄러 등록
-Bun.cron("*/30 * * * *", taskMonitorNaverPepsi); // 네이버 특가 30분 주기
-Bun.cron("*/10 * * * *", monitorTargetSite); // 일반 사이트 10분 주기
-Bun.cron("0 8 * * *", sendDailyReport); // 매일 오전 8:00
+// Cron 스케줄러 등록 (매일 3회: 오전 10:00, 오후 12:10, 오후 8:50)
+Bun.cron("0 10 * * *", taskMonitorNaverPepsi); // 오전 10:00
+Bun.cron("10 12 * * *", taskMonitorNaverPepsi); // 오후 12:10
+Bun.cron("50 20 * * *", taskMonitorNaverPepsi); // 오후 8:50 (20:50)
 
 log("System", "🚀 Homelab Browser Bot 스케줄러가 시작되었습니다.");
 
 // 봇 시작 시 즉시 1회 실행
 (async () => {
 	await taskMonitorNaverPepsi();
-	//await monitorTargetSite();
 })();

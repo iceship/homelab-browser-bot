@@ -34,6 +34,6 @@ jobs:
       - name: Trigger Portainer Webhook (Optional)
         if: ${{ env.PORTAINER_WEBHOOK_URL != '' }}
         env:
-          PORTAINER_WEBHOOK_URL: ${{ secrets.PORTAINER_WEBHOOK_URL }}
+          PORTAINER_WEBHOOK_URL: ${{ secrets.PORTAINER_WEBHOOK_URL || vars.PORTAINER_WEBHOOK_URL }}
         run: |
           curl -k -X POST "$PORTAINER_WEBHOOK_URL" || true
