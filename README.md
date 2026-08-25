@@ -122,6 +122,55 @@ bun dev
 
 ---
 
+## 🛠️ CLI Management Tool (`bun run cli`)
+
+A dedicated CLI is included for testing, inspecting status, and syncing sessions without running raw one-liner commands:
+
+```bash
+# Check system status (Browserless health, cookies, snapshots, Discord webhook)
+bun run cli status
+
+# Sync login cookies from local Chrome (CDP port 9222)
+bun run cli sync
+
+# Immediately check any target URL or Naver product price
+bun run cli check https://brand.naver.com/lottechilsung/products/10566042831
+
+# Capture an instant screenshot of any webpage
+bun run cli screenshot https://news.ycombinator.com hn.png
+
+# List all stored snapshots in SQLite
+bun run cli list
+
+# Test Discord Webhook delivery
+bun run cli test:webhook "Hello from Homelab Bot!"
+```
+
+## 🍪 Authenticated & Membership Scraping (Naver / SmartStore)
+
+This bot supports monitoring personalized prices (e.g., Naver Plus Membership discounts, Gold grade coupons, store coupons) by injecting active login session cookies (`NID_AUT`, `NID_SES`).
+
+### 1. Automatic Cookie Sync via Chrome Remote Debugging (CDP)
+
+When your login session expires or upon initial setup, you can automatically sync cookies from your local Chrome with a single command:
+
+1. Launch Chrome with the remote debugging port enabled:
+   ```bash
+   # macOS
+   /Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome --remote-debugging-port=9222 &
+   ```
+2. Run the sync command:
+   ```bash
+   bun run sync:cookies
+   ```
+   *This automatically extracts the active session cookies and securely saves them to SQLite and `.env`.*
+
+### 2. Session Expiration Alerts
+
+If a monitored site's login session expires, the bot automatically detects it and delivers an instant alert to your Discord channel with instructions to re-sync.
+
+---
+
 ## ⚙️ Proxmox LXC Tuning Tips
 
 If you run Docker and Browserless inside a **Proxmox LXC container**, ensure the following configurations for optimal stability:
@@ -137,24 +186,15 @@ If you run Docker and Browserless inside a **Proxmox LXC container**, ensure the
 
 ## 🛠️ Adding Custom Scraping Jobs
 
-To add a new scheduled task, open [src/index.ts](file:///Users/iceship/code/iceship/homelab-browser-bot/src/index.ts) and define a function with `Bun.cron`:
+To add a new scheduled task, define your logic under `src/tasks/` and register the schedule in [src/index.ts](file:///Users/iceship/code/iceship/homelab-browser-bot/src/index.ts) with `Bun.cron`:
 
 ```typescript
-// Define your scraping or screenshot task
-async function checkMySite() {
-  const data = await bot.scrape({
-    url: "https://my-target-site.com",
-    elements: [{ selector: ".price-tag" }],
-  });
+import { monitorNaverProduct } from "./tasks/naver";
 
-  const price = data?.data?.[0]?.results?.[0]?.text?.trim();
-  if (price) {
-    await sendWebhook(`💰 **[Price Update]**: ${price}`);
-  }
-}
-
-// Register with Bun.cron (every 30 minutes)
-Bun.cron("*/30 * * * *", checkMySite);
+// Monitor every 30 minutes
+Bun.cron("*/30 * * * *", async () => {
+  await monitorNaverProduct("https://brand.naver.com/...", "my_product_key");
+});
 ```
 
 ---

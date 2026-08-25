@@ -1,8 +1,12 @@
 # dependencies (bun install)
 node_modules
 
-# data
+# data & temporary files
 data
+scratch
+*.png
+*.jpg
+*.jpeg
 
 # output
 out

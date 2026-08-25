@@ -43,21 +43,33 @@ homelab-browser-bot/
 ├── index.ts                 # Root delegate entry point (imports ./src/index)
 ├── src/
 │   ├── index.ts             # Task orchestrator & Bun.cron schedules
-│   ├── browserless.ts       # Browserless REST API client (/scrape, /screenshot, /content)
-│   └── utils.ts             # SQLite DB setup & Discord webhook dispatcher
+│   ├── cli.ts               # CLI management & diagnostics tool (bun run cli)
+│   ├── browserless.ts       # Browserless REST API client (/scrape, /screenshot, /content, /function)
+│   ├── cookie-sync.ts       # CDP tool to sync Naver login cookies from local Chrome
+│   ├── utils.ts             # SQLite DB setup, settings store & Discord webhook dispatcher
+│   └── tasks/               # Specialized monitoring tasks
+│       └── naver.ts         # Naver SmartStore price monitor & session expiration handler
 └── data/                    # Local SQLite database directory (gitignored)
 ```
 
 ### Module Guide
+- **`src/cli.ts`**:
+  - Unified CLI tool for manual operations: `bun run cli status|sync|check|screenshot|list`.
 - **`src/browserless.ts`**:
-  - `BrowserlessClient`: Encapsulates HTTP communication with Browserless endpoints (`/content`, `/scrape`, `/screenshot`).
+  - `BrowserlessClient`: Encapsulates HTTP communication with Browserless endpoints (`/content`, `/scrape`, `/screenshot`, `/function`).
   - Supports optional token authentication (`?token=...`) and configurable timeouts.
+- **`src/cookie-sync.ts`**:
+  - Connects to local Chrome remote debugging port (`9222`) via DevTools Protocol WebSocket.
+  - Automatically updates `.env` and SQLite `settings` table with active `NID_AUT` and `NID_SES` tokens.
+- **`src/tasks/naver.ts`**:
+  - Monitors personalized member/coupon prices and detects session expiration.
+  - Automatically notifies Discord when session expires or recovers.
 - **`src/utils.ts`**:
-  - Automatically ensures the `./data` directory exists before opening SQLite.
+  - Automatically ensures `./data` exists, initializes `site_snapshots` and `settings` tables.
   - `sendWebhook(content, fileBuffer?, filename?)`: Dispatches text or image attachments to Discord.
 - **`src/index.ts`**:
   - Registers scheduled cron jobs using `Bun.cron`.
-  - Performs snapshot comparison and state persistence against `site_snapshots` table.
+  - Coordinates tasks and snapshot persistence.
 
 ---
 
@@ -66,6 +78,11 @@ homelab-browser-bot/
 ```bash
 # Install development dependencies
 bun install
+
+# Run the CLI tool for diagnostics & testing
+bun run cli status
+bun run cli sync
+bun run cli check <url>
 
 # Run typecheck
 bun x tsc --noEmit

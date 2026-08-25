@@ -71,4 +71,20 @@ export class BrowserlessClient {
     if (!res.ok) throw new Error(`[Screenshot Failed] ${res.statusText}`);
     return await res.arrayBuffer();
   }
+
+  // 4. 고도화된 SPA 스크립트 실행 (/function)
+  async runFunction<T = any>(functionCode: string, timeoutMs = 45000): Promise<T> {
+    const res = await fetch(this.getUrl("/function"), {
+      method: "POST",
+      headers: { "Content-Type": "application/javascript" },
+      body: functionCode,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`[Function Failed ${res.status}] ${errText}`);
+    }
+    const json = (await res.json()) as any;
+    return json.data as T;
+  }
 }

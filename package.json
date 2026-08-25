@@ -5,7 +5,9 @@
   "private": true,
   "scripts": {
     "start": "bun run src/index.ts",
-    "dev": "bun --watch src/index.ts"
+    "dev": "bun --watch src/index.ts",
+    "cli": "bun run src/cli.ts",
+    "sync:cookies": "bun run src/cli.ts sync"
   },
   "devDependencies": {
     "@types/bun": "latest"
