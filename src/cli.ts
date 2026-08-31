@@ -2,6 +2,7 @@
 
 import { writeFileSync } from "node:fs";
 import { BrowserlessClient } from "./browserless";
+import { NAVER_PRODUCTS } from "./config";
 import { syncCookiesFromChrome } from "./cookie-sync";
 import { checkNaverProduct } from "./tasks/naver";
 import { db, getNaverCookies, getSetting, sendWebhook } from "./utils";
@@ -19,19 +20,22 @@ function printHelp() {
 
 명령어 목록:
   status                     Browserless 연결 상태, 쿠키 및 DB 스냅샷 요약 확인
-  check <url | key>          특정 네이버 상품 또는 등록된 타겟 즉시 조회 (단발성 실행)
+  check <url | key>          특정 네이버 상품 또는 등록된 키 즉시 조회 (단발성 실행)
   sync                       로컬 크롬(CDP 9222)에서 네이버 로그인 쿠키 자동 추출 및 동기화
   screenshot <url> [파일명]  임의의 웹페이지 즉시 캡처 후 이미지 파일로 저장
   test:webhook [메시지]      Discord Webhook 정상 연동 여부 테스트 발송
   snapshots                  현재 DB에 저장된 모든 모니터링 스냅샷 목록 조회
   help                       도움말 출력
 
+등록된 상품 키 목록:
+${NAVER_PRODUCTS.map((p) => `  - ${p.key.padEnd(26)} (${p.name})`).join("\n")}
+
 예시:
   bun run cli status
   bun run cli sync
-  bun run cli check https://brand.naver.com/lottechilsung/products/10566042831
+  bun run cli check momos_fruity_bonbon_1kg
+  bun run cli check https://brand.naver.com/momoscoffee/products/10032632384
   bun run cli screenshot https://news.ycombinator.com hn.png
-  bun run cli test:webhook "홈랩 봇 테스트 알림"
 `);
 }
 
@@ -89,22 +93,32 @@ async function handleStatus() {
 		last_value: string;
 		updated_at: string;
 	}>;
-	console.log(`💾 저장된 스냅샷 수: ${snapshots.length}개\n`);
+	console.log(`💾 저장된 스냅샷 수: ${snapshots.length}개`);
+	console.log(`📦 등록된 모니터링 상품 수: ${NAVER_PRODUCTS.length}개\n`);
 }
 
 async function handleCheck(target?: string) {
 	if (!target) {
-		console.error(
-			"❌ 조회할 URL 또는 키를 입력하세요. (예: bun run cli check https://brand.naver.com/...)",
-		);
+		console.error("❌ 조회할 URL 또는 등록된 키를 입력하세요.\n");
+		for (const p of NAVER_PRODUCTS) {
+			console.log(`   - ${p.key} (${p.name})`);
+		}
 		return;
 	}
 
-	const isNaverUrl = target.includes("naver.com");
+	// 키 매핑 확인
+	const matchedProduct = NAVER_PRODUCTS.find((p) => p.key === target);
+	const targetUrl = matchedProduct ? matchedProduct.url : target;
+	const isNaverUrl = targetUrl.includes("naver.com");
+
 	if (isNaverUrl) {
-		console.log(`\n🔍 네이버 상품 조회 중: ${target}`);
+		const displayName = matchedProduct ? `[${matchedProduct.name}] ` : "";
+		console.log(`\n🔍 네이버 상품 조회 중: ${displayName}${targetUrl}`);
 		const start = performance.now();
-		const result = await checkNaverProduct(target, "cli_check");
+		const result = await checkNaverProduct(
+			targetUrl,
+			matchedProduct?.key || "cli_check",
+		);
 		const elapsed = ((performance.now() - start) / 1000).toFixed(2);
 
 		if (!result) {
@@ -124,8 +138,8 @@ async function handleCheck(target?: string) {
 		);
 		console.log(`⚡ 소요 시간: ${elapsed}초\n`);
 	} else {
-		console.log(`\n🔍 웹페이지 스크래핑 중: ${target}`);
-		const data = await bot.getContent(target);
+		console.log(`\n🔍 웹페이지 스크래핑 중: ${targetUrl}`);
+		const data = await bot.getContent(targetUrl);
 		console.log(`✅ 응답 크기: ${data.length}자\n`);
 	}
 }

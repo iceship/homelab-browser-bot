@@ -84,8 +84,10 @@ bun run cli status
 bun run cli sync
 bun run cli check <url>
 
-# Run typecheck
+# Run typecheck & linter
 bun x tsc --noEmit
+bun run lint
+bun run lint:fix
 
 # Run the bot in production mode
 bun start

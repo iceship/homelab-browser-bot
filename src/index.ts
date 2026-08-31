@@ -1,92 +1,40 @@
 // src/index.ts
-import { BrowserlessClient } from "./browserless";
+import { NAVER_PRODUCTS } from "./config";
 import { monitorNaverProduct } from "./tasks/naver";
-import { db, log, sendWebhook } from "./utils";
+import { log } from "./utils";
 
-const bot = new BrowserlessClient();
-
-// 작업 1: 네이버 브랜드스토어 로그인 특가/쿠폰가 모니터링 (30분마다 실행)
-const PEPSI_URL = "https://brand.naver.com/lottechilsung/products/10566042831";
-async function taskMonitorNaverPepsi() {
-	await monitorNaverProduct(PEPSI_URL, "pepsi_zero_355_48");
-}
-
-// 작업 2: 일반 웹사이트 변동 감지 (샘플/미사용)
-async function _monitorTargetSite() {
-	const targetKey = "custom_product_target";
-	const url = "https://news.ycombinator.com";
-
-	try {
-		log("Scraper", `🔍 [${targetKey}] HackerNews 상위 랭킹 확인 중...`);
-		const data = await bot.scrape({
-			url,
-			elements: [{ selector: ".titleline > a" }],
-		});
-
-		const currentTop = data?.data?.[0]?.results?.[0]?.text?.trim() || "";
-		if (!currentTop) {
-			log("Scraper", `⚠️ [${targetKey}] 데이터를 가져오지 못했습니다.`);
-			return;
-		}
-
-		const row = db
-			.query("SELECT last_value FROM site_snapshots WHERE key = ?")
-			.get(targetKey) as { last_value: string } | null;
-
-		if (!row) {
-			db.run("INSERT INTO site_snapshots (key, last_value) VALUES (?, ?)", [
-				targetKey,
-				currentTop,
-			]);
-			log("Scraper", `✨ [${targetKey}] 최초 스냅샷 등록: "${currentTop}"`);
-		} else if (row.last_value !== currentTop) {
+// 전체 등록된 네이버 상품 순차 모니터링
+export async function runAllNaverMonitors() {
+	log(
+		"Scheduler",
+		`🚀 등록된 네이버 상품 (${NAVER_PRODUCTS.length}개) 모니터링 시작...`,
+	);
+	for (const product of NAVER_PRODUCTS) {
+		try {
+			await monitorNaverProduct(product.url, product.key);
+			// 브라우저리스 부하 방지를 위해 요청 간 2초 대기
+			await new Promise((resolve) => setTimeout(resolve, 2000));
+		} catch (err: any) {
 			log(
-				"Scraper",
-				`🔔 [${targetKey}] 변동 감지! "${row.last_value}" ➡️ "${currentTop}"`,
+				"Scheduler",
+				`❌ [${product.name}] 모니터링 오류 발생: ${err.message}`,
 			);
-			await sendWebhook(`🔔 **[신규 업데이트 감지]**\n${currentTop}`);
-			db.run(
-				"UPDATE site_snapshots SET last_value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?",
-				[currentTop, targetKey],
-			);
-		} else {
-			log("Scraper", `✅ [${targetKey}] 최신 상태 유지 중: "${currentTop}"`);
 		}
-	} catch (err: any) {
-		log("Scraper", `❌ [${targetKey}] 오류 발생: ${err.message}`);
 	}
-}
-
-// 작업 3: 일일 대시보드 리포트 캡처 (샘플/미사용)
-async function _sendDailyReport() {
-	try {
-		log("Report", "📸 일일 대시보드 스크린샷 캡처 중...");
-		const dashboardUrl = "https://example.com";
-		const screenshotBuffer = await bot.screenshot({
-			url: dashboardUrl,
-			gotoOptions: { waitUntil: "networkidle0" },
-			options: { fullPage: false },
-		});
-
-		await sendWebhook(
-			"📊 **[Daily Homelab Report]** 아침 인프라 현황 리포트입니다.",
-			screenshotBuffer,
-			"dashboard.png",
-		);
-		log("Report", "✅ 일일 대시보드 리포트 전송 완료!");
-	} catch (err: any) {
-		log("Report", `❌ 리포트 오류: ${err.message}`);
-	}
+	log("Scheduler", "✅ 모든 상품 모니터링 완료.");
 }
 
 // Cron 스케줄러 등록 (매일 3회: 오전 10:00, 오후 12:10, 오후 8:50)
-Bun.cron("0 10 * * *", taskMonitorNaverPepsi); // 오전 10:00
-Bun.cron("10 12 * * *", taskMonitorNaverPepsi); // 오후 12:10
-Bun.cron("50 20 * * *", taskMonitorNaverPepsi); // 오후 8:50 (20:50)
+Bun.cron("0 10 * * *", runAllNaverMonitors); // 오전 10:00
+Bun.cron("10 12 * * *", runAllNaverMonitors); // 오후 12:10
+Bun.cron("50 20 * * *", runAllNaverMonitors); // 오후 8:50 (20:50)
 
-log("System", "🚀 Homelab Browser Bot 스케줄러가 시작되었습니다.");
+log(
+	"System",
+	`🚀 Homelab Browser Bot 스케줄러가 시작되었습니다. (등록된 상품: ${NAVER_PRODUCTS.length}개)`,
+);
 
 // 봇 시작 시 즉시 1회 실행
 (async () => {
-	await taskMonitorNaverPepsi();
+	await runAllNaverMonitors();
 })();
